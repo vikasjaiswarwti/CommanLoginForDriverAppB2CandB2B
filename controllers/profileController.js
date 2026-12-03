@@ -25,7 +25,7 @@ const { recordExternalCall, normalizeVehicle, logLoginEvent } = require("../util
 const { addExpiryInfo, summarize } = require("../utils/documentExpiry");
 const { UNAUTHORIZED_MESSAGE, verifyDriverSession } = require("../utils/sessionAuth");
 const time = require("../utils/time");
-const { isWiseSuccess, wiseMessage, mapCabChauffeurDoc } = require("../utils/wiseDocMapper");
+const { isWiseSuccess, wiseMessage, mapCabChauffeurDoc, toCommonProfile } = require("../utils/wiseDocMapper");
 
 const TIMEOUT_MS = 5000;
 
@@ -186,8 +186,10 @@ const getDriverVehicleProfile = async (req, res) => {
     }
 
     // Expiry info per system, plus one combined summary
-    const wiseExpiry = wise?.ok ? addExpiryInfo(wise.data, "b2b") : null;
+    // Wise is mapped to the same common shape MMT answers in, so both systems look alike
+    const wiseExpiry = wise?.ok ? addExpiryInfo(toCommonProfile(wise.data), "b2b") : null;
     const mmtExpiry = mmt?.ok ? addExpiryInfo(mmt.data, "b2c") : null;
+    const view = wiseExpiry?.data ?? mmtExpiry?.data ?? null;
     const documentExpiry = summarize([...(wiseExpiry?.items ?? []), ...(mmtExpiry?.items ?? [])]);
 
     return send(200, {
@@ -195,12 +197,12 @@ const getDriverVehicleProfile = async (req, res) => {
       // the system that was actually called (a vehicle in both is served by Wise)
       source: inWise ? "b2b" : "b2c",
       vehicleNumber: vehicle,
-      // MMT shape, as getVehicleAndDriverDetails answers it
-      isDriverLinkedToVehicle: mmtExpiry ? !!mmtExpiry.data.isDriverLinkedToVehicle : null,
-      vehicle: mmtExpiry?.data.vehicle ?? null,
-      driver: mmtExpiry?.data.driver ?? null,
-      // Wise payload, as getcabchauffeurdoc answers it
-      ...(wise ? { b2b: wiseExpiry?.data ?? null } : {}),
+      // common shape (MMT's), filled for Wise and MMT alike
+      isDriverLinkedToVehicle: view ? !!view.isDriverLinkedToVehicle : null,
+      vehicle: view?.vehicle ?? null,
+      driver: view?.driver ?? null,
+      // Wise payload, flat as mapped from GetCabChauffeurDoc
+      ...(wise ? { b2b: wise.data ?? null } : {}),
       documentExpiry,
       systems,
     });
