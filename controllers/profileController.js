@@ -12,7 +12,8 @@
 //         documentExpiry, systems }
 //
 // Routing, decided from the auth record (b2b.exist / b2c.exist):
-//   Wise → GET  {WISE_DOC_BASE_URL | WISE_BASE_URL}/chauffeurscrd/getcabchauffeurdoc?cabno=<vehicle>
+//   Wise → GET  {WISE_BASE_URL}/api/chauffuer/GetCabChauffeurDoc?CabNo=<vehicle>
+//          (response mapped to a flat payload by utils/wiseDocMapper.js)
 //   MMT  → POST {MMT_BASE_URL}/0auth/Driver/getVehicleAndDriverDetails { vehicleNumber, driverMobile }
 //   Both → Wise only. MMT is called only when the vehicle is not in Wise.
 //
@@ -24,6 +25,7 @@ const { recordExternalCall, normalizeVehicle, logLoginEvent } = require("../util
 const { addExpiryInfo, summarize } = require("../utils/documentExpiry");
 const { UNAUTHORIZED_MESSAGE, verifyDriverSession } = require("../utils/sessionAuth");
 const time = require("../utils/time");
+const { isWiseSuccess, wiseMessage, mapCabChauffeurDoc } = require("../utils/wiseDocMapper");
 
 const TIMEOUT_MS = 5000;
 
@@ -64,28 +66,34 @@ const startProfileLog = (req) => {
 const isHttpOk = (status) => status >= 200 && status < 300;
 
 const wiseProfileCall = async (vehicle) => {
-  const url = `${process.env.WISE_DOC_BASE_URL || process.env.WISE_BASE_URL}/chauffeurscrd/getcabchauffeurdoc`;
-  const params = { cabno: vehicle };
+  const url = `${process.env.WISE_BASE_URL}/api/chauffuer/GetCabChauffeurDoc`;
+  const params = { CabNo: vehicle };
   const sentAt = new Date();
-  console.log(`${time.tds()} [PROFILE] WISE getcabchauffeurdoc called for vehicle=${vehicle}, url=${url}`);
+  console.log(`${time.tds()} [PROFILE] WISE GetCabChauffeurDoc called for vehicle=${vehicle}, url=${url}`);
   try {
     const response = await axios.get(url, {
       params,
       timeout: Number(process.env.WISE_TIMEOUT_MS) || TIMEOUT_MS,
       validateStatus: () => true,
     });
+    // history keeps the raw Wise response; the controller gets the mapped payload
     const call = recordExternalCall({
-      service: "wise", endpoint: "getcabchauffeurdoc", url, params, sentAt, response,
+      service: "wise", endpoint: "GetCabChauffeurDoc", url, params, sentAt, response,
     });
-    const data = response.data;
-    const ok = isHttpOk(response.status) && data != null && data !== "";
-    console.log(`${time.tds()} [PROFILE] WISE getcabchauffeurdoc response for vehicle=${vehicle}: http ${response.status}`);
-    return { ok, status: response.status, data, call, error: ok ? null : `Wise answered http ${response.status}` };
+    const httpOk = isHttpOk(response.status);
+    const success = httpOk && isWiseSuccess(response.data);
+    const data = success ? mapCabChauffeurDoc(response.data) : null;
+    const ok = success && !!data && Object.keys(data).length > 0;
+    console.log(`${time.tds()} [PROFILE] WISE GetCabChauffeurDoc response for vehicle=${vehicle}: http ${response.status}, ErrorCode=${response.data?.ResultModel?.ErrorCode ?? "-"}`);
+    return {
+      ok, status: response.status, data, call,
+      error: ok ? null : httpOk ? wiseMessage(response.data) || "Wise returned no document details" : `Wise answered http ${response.status}`,
+    };
   } catch (err) {
     const call = recordExternalCall({
-      service: "wise", endpoint: "getcabchauffeurdoc", url, params, sentAt, error: err,
+      service: "wise", endpoint: "GetCabChauffeurDoc", url, params, sentAt, error: err,
     });
-    console.error(`${time.tds()} [PROFILE] WISE getcabchauffeurdoc failed for vehicle=${vehicle}: ${err.message}`);
+    console.error(`${time.tds()} [PROFILE] WISE GetCabChauffeurDoc failed for vehicle=${vehicle}: ${err.message}`);
     return { ok: false, status: null, data: null, call, error: err.message };
   }
 };
