@@ -10,8 +10,9 @@
 //
 // App endpoint
 //   POST /ivr/create-masking-session
-//     { userid, token, BookingID, BookingType: "B2B"|"B2C", customerMobile, ttlMinutes? }
-//     partyA = driver mobile from the auth record (never taken from the app)
+//     { userid, token, BookingID, BookingType: "B2B"|"B2C", customerMobile,
+//       driverMobile?, ttlMinutes? }
+//     partyA = driverMobile from the body when sent, else the auth record's number
 //     Invalid / missing token → driver is logged out (Wise + MMT, same as
 //     /logout-common-driver) and 401 { success:false, message, logout:true }
 //
@@ -148,7 +149,8 @@ const forceLogout = async (req, authRecord, reason) => {
 // ─────────────────────────────────────────────
 const createMaskingSession = async (req, res) => {
   const startedAt = Date.now();
-  const { userid, token, BookingID, BookingType, customerMobile, ttlMinutes } = req.body ?? {};
+  const { userid, token, BookingID, BookingType, customerMobile, driverMobile, ttlMinutes } =
+    req.body ?? {};
   const vehicleNumber = normalizeVehicle(userid) || "unknown";
   const system = bookingSystem(BookingType);
   const bookingId = String(BookingID ?? "").trim();
@@ -218,11 +220,17 @@ const createMaskingSession = async (req, res) => {
     if (!system) return fail(400, 'BookingType must be "B2B" or "B2C"', "BAD_REQUEST");
     if (!bookingId) return fail(400, "BookingID is required", "BAD_REQUEST");
 
-    const partyA = driverMobileOf(session.authRecord);
+    // Driver number: from the body when the app sends it, else from the auth record
+    const driverMobileSent = driverMobile != null && String(driverMobile).trim() !== "";
+    const bodyDriverMobile = driverMobileSent ? toMobile(driverMobile) : null;
+    const partyA = bodyDriverMobile || driverMobileOf(session.authRecord);
     const partyB = toMobile(customerMobile);
-    log.partyA = partyA;
+    log.partyA = partyA ?? (driverMobileSent ? String(driverMobile) : null);
     log.partyB = partyB ?? (customerMobile != null ? String(customerMobile) : null);
 
+    if (driverMobileSent && !bodyDriverMobile) {
+      return fail(400, "driverMobile must be a valid 10-digit mobile number", "INVALID_DRIVER_MOBILE");
+    }
     if (!partyB) return fail(400, "customerMobile must be a valid 10-digit mobile number", "INVALID_CUSTOMER_MOBILE");
     if (!partyA) return fail(422, "Driver mobile number not found. Please login again.", "MISSING_DRIVER_MOBILE");
 
