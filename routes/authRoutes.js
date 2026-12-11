@@ -47,6 +47,12 @@ const {
   getDriverVehicleProfile,
 } = require("../controllers/profileController");
 
+const {
+  createMaskingSession,
+  getIvrCallLogs,
+  getIvrCallSummary,
+} = require("../controllers/ivrController");
+
 const DriverAppAuthRouter = Router(); // Create an instance of the Router
 
 // login
@@ -133,5 +139,15 @@ DriverAppAuthRouter.get("/device-health", getDeviceHealth);
 // bookings with tracking data on a day (B2B / B2C tabs)
 // ?BookingType=B2B|B2C[&date=YYYY-MM-DD (IST, default today)][&cursor=…] — 20 per page
 DriverAppAuthRouter.get("/device-health/bookings", getDeviceHealthBookings);
+
+// IVR number masking (driver ↔ customer call) ----
+// { userid, token, BookingID, BookingType: B2B|B2C, customerMobile, ttlMinutes? }
+DriverAppAuthRouter.post("/ivr/create-masking-session", createMaskingSession);
+
+// dashboard: raw attempts — ?[vehicleNumber][&BookingID][&success][&from&to=YYYY-MM-DD][&cursor]
+DriverAppAuthRouter.get("/ivr/call-logs", getIvrCallLogs);
+
+// dashboard: per-driver attempts / successful / failed — ?[from&to=YYYY-MM-DD (IST, default today)][&vehicleNumber]
+DriverAppAuthRouter.get("/ivr/call-summary", getIvrCallSummary);
 
 module.exports = DriverAppAuthRouter; // Export the router instance directly

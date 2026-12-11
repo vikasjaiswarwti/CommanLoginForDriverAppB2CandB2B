@@ -11,7 +11,8 @@ const mongoose = require("mongoose");
 const ExternalCallSchema = new mongoose.Schema(
   {
     // "sms" → myvfirst SMS gateway (login OTP for MMT-only vehicles)
-    service: { type: String, enum: ["wise", "mmt", "sms"], required: true },
+    // "ivr" → number-masking service (driver ↔ customer calls)
+    service: { type: String, enum: ["wise", "mmt", "sms", "ivr"], required: true },
 
     // e.g. "ValidateUser" | "ValidateOtp" | "Logout" | "OnOrOFFDuty" | ...
     endpoint: { type: String, required: true },
