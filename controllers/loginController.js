@@ -669,7 +669,7 @@ const loginDriverForWiseService = async (vehicleNumber, gcm) => {
       `${time.tds()} [OTP-SERVICE] WISE ValidateUser API called (dispatches OTP as side effect) for vehicle=${vehicleNumber}, url=${wiseApiUrl}`,
     );
 
-    const response = await axios.get(wiseApiUrl, { params, timeout: 5000 });
+    const response = await axios.get(wiseApiUrl, { params, timeout: Number(process.env.WISE_TIMEOUT_MS) || 5000 });
 
     const exists = !!response.data && response.data.code === 1;
     const callLog = record({ response });
@@ -1072,7 +1072,7 @@ const logoutDriverFromWiseService = async (
       `${time.tds()} [OTP-SERVICE] WISE Logout API called for userId=${wiseUserId}, allocationId=${wiseAllocationId}`,
     );
 
-    const response = await axios.get(wiseApiUrl, { params, timeout: 5000 });
+    const response = await axios.get(wiseApiUrl, { params, timeout: Number(process.env.WISE_TIMEOUT_MS) || 5000 });
 
     console.log(
       `${time.tds()} [OTP-SERVICE] WISE Logout API response for userId=${wiseUserId}:`,

@@ -498,7 +498,7 @@ const verifyWiseOtp = async (userId, otp, gcm) => {
     });
 
   try {
-    const response = await axios.get(wiseApiUrl, { params, timeout: 5000 });
+    const response = await axios.get(wiseApiUrl, { params, timeout: Number(process.env.WISE_TIMEOUT_MS) || 5000 });
 
     const data = response.data;
 

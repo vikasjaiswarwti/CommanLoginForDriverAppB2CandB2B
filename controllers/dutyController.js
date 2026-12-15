@@ -104,7 +104,7 @@ const wiseCall = async (endpoint, path, params, calls) => {
   const url = wiseUrl(path);
   const sentAt = new Date();
   try {
-    const response = await axios.get(url, { params, timeout: TIMEOUT_MS });
+    const response = await axios.get(url, { params, timeout: Number(process.env.WISE_TIMEOUT_MS) || 5000 });
     calls.push(
       recordExternalCall({ service: "wise", endpoint, url, params, sentAt, response }),
     );

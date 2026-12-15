@@ -109,7 +109,7 @@ const forceLogout = async (req, authRecord, reason) => {
     };
     const sentAt = new Date();
     try {
-      const response = await axios.get(url, { params, timeout: 5000 });
+      const response = await axios.get(url, { params, timeout: Number(process.env.WISE_TIMEOUT_MS) || 5000 });
       console.log(`${time.tds()} [IVR] WISE Logout response for vehicle=${vehicle}:`, response.data);
       wiseCallLog = recordExternalCall({ endpoint: "Logout", url, params, sentAt, response });
     } catch (err) {

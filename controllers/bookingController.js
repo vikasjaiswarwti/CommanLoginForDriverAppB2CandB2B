@@ -61,7 +61,7 @@ const fetchWiseBookings = async (query, vehicle) => {
   console.log(`${time.tds()} [BOOKING] WISE BookingList called for vehicle=${vehicle}`);
 
   try {
-    const response = await axios.get(url, { params, timeout: TIMEOUT_MS });
+    const response = await axios.get(url, { params, timeout: Number(process.env.WISE_TIMEOUT_MS) || 5000 });
     const data = response.data;
     const ok = data?.code === 1;
     console.log(
@@ -318,7 +318,7 @@ const fetchBookingDetails = async (req, res) => {
 
     const response = await axios.get(url, {
       params,
-      timeout: TIMEOUT_MS,
+      timeout: Number(process.env.WISE_TIMEOUT_MS) || 5000,
       validateStatus: () => true, // relay Wise's own status
     });
     return respond(
