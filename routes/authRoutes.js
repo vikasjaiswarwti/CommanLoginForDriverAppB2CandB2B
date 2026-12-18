@@ -53,6 +53,10 @@ const {
   getIvrCallSummary,
 } = require("../controllers/ivrController");
 
+const {
+  getAuthByOrderReference,
+} = require("../controllers/orderAuthController");
+
 const DriverAppAuthRouter = Router(); // Create an instance of the Router
 
 // login
@@ -149,5 +153,9 @@ DriverAppAuthRouter.get("/ivr/call-logs", getIvrCallLogs);
 
 // dashboard: per-driver attempts / successful / failed — ?[from&to=YYYY-MM-DD (IST, default today)][&vehicleNumber]
 DriverAppAuthRouter.get("/ivr/call-summary", getIvrCallSummary);
+
+// order reference → allocated vehicle (MMT) → session token + wiseGcm ----
+// { orderReferenceNumber }
+DriverAppAuthRouter.post("/get-auth-by-order-reference", getAuthByOrderReference);
 
 module.exports = DriverAppAuthRouter; // Export the router instance directly
